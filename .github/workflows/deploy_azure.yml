@@ -6,59 +6,50 @@ on:
   workflow_dispatch:
 
 jobs:
-  test-and-build:
-    name: Run Tests & Build Assets
+  test:
+    name: Run Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Install Backend Dependencies & Run Pytest
+      - name: Install backend dependencies
         run: |
           cd backend
-          python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Run pytest
+        run: |
+          cd backend
           pytest -v
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install Frontend Dependencies & Build
-        run: |
-          cd frontend
-          npm ci
-          npm run build
-
-  deploy-container-app:
+  deploy-backend:
     name: Deploy Backend to Azure Container Apps
-    needs: test-and-build
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Log in to Azure
+      - name: Azure Login (Service Principal)
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Build & Push Backend Container Image
+      - name: Build & push image to ACR
         run: |
           az acr build \
             --registry ${{ secrets.AZURE_ACR_NAME }} \
             --image forgeone-backend:${{ github.sha }} \
+            --file backend/Dockerfile \
             backend/
 
-      - name: Deploy to Azure Container App
-        uses: azure/container-apps-deploy-action@v2
-        with:
-          appSourcePath: ${{ github.workspace }}/backend
-          acrName: ${{ secrets.AZURE_ACR_NAME }}
-          containerAppName: forgeone-backend
-          resourceGroup: ${{ secrets.AZURE_RESOURCE_GROUP }}
-          imageToDeploy: ${{ secrets.AZURE_ACR_NAME }}.azurecr.io/forgeone-backend:${{ github.sha }}
+      - name: Update Container App image
+        run: |
+          az containerapp update \
+            --name ${{ secrets.AZURE_CONTAINER_APP_NAME }} \
+            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
+            --image ${{ secrets.AZURE_ACR_NAME }}.azurecr.io/forgeone-backend:${{ github.sha }}
