@@ -3,29 +3,19 @@ from __future__ import annotations
 import logging
 from typing import Any, Iterable
 
-from azure.core.credentials import AzureKeyCredential
-from azure.core.exceptions import ResourceNotFoundError
-from azure.identity import DefaultAzureCredential
-from azure.search.documents import SearchClient
-from azure.search.documents.indexes import SearchIndexClient
-from azure.search.documents.indexes.models import (
-    HnswAlgorithmConfiguration,
-    SearchField,
-    SearchFieldDataType,
-    SearchIndex,
-    SimpleField,
-    VectorSearch,
-    VectorSearchProfile,
-)
 from app.config import settings
 from app.models import EvidenceChunk
 
 logger = logging.getLogger(__name__)
 
 
-def _search_client() -> SearchClient:
+def _search_client() -> Any:
     if not settings.azure_search_endpoint:
         raise ValueError("Azure search endpoint is not configured.")
+
+    from azure.core.credentials import AzureKeyCredential
+    from azure.identity import DefaultAzureCredential
+    from azure.search.documents import SearchClient
 
     credential = (
         AzureKeyCredential(settings.azure_search_api_key)
@@ -39,9 +29,13 @@ def _search_client() -> SearchClient:
     )
 
 
-def _index_client() -> SearchIndexClient:
+def _index_client() -> Any:
     if not settings.azure_search_endpoint:
         raise ValueError("Azure search endpoint is not configured.")
+
+    from azure.core.credentials import AzureKeyCredential
+    from azure.identity import DefaultAzureCredential
+    from azure.search.documents.indexes import SearchIndexClient
 
     credential = (
         AzureKeyCredential(settings.azure_search_api_key)
@@ -72,6 +66,7 @@ def _build_embedding_model() -> Any:
 
     if not settings.azure_ai_project_endpoint:
         raise ValueError("Azure AI project endpoint or Azure OpenAI endpoint is not configured.")
+    from azure.identity import DefaultAzureCredential
     from langchain_azure_ai.embeddings import AzureAIOpenAIApiEmbeddingsModel
 
     credential = DefaultAzureCredential()
@@ -83,6 +78,17 @@ def _build_embedding_model() -> Any:
 
 
 def _ensure_search_index() -> None:
+    from azure.core.exceptions import ResourceNotFoundError
+    from azure.search.documents.indexes.models import (
+        HnswAlgorithmConfiguration,
+        SearchField,
+        SearchFieldDataType,
+        SearchIndex,
+        SimpleField,
+        VectorSearch,
+        VectorSearchProfile,
+    )
+
     index_client = _index_client()
     index_name = settings.azure_search_index_name
     try:
