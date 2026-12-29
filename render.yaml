@@ -11,6 +11,6 @@ services:
       - key: AUTH_MODE
         value: none
       - key: ALLOWED_ORIGINS
-        value: https://blue-island-0019fa600.7.azurestaticapps.net
+        value: https://forg-one-ai.vercel.app,https://blue-island-0019fa600.7.azurestaticapps.net
       - key: DATABASE_URL
         value: sqlite:///./dev.db
