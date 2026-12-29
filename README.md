@@ -205,3 +205,30 @@ Given more time, future iterations would include:
 3. **Disruption Scenario Simulator**: Monte Carlo simulation for supply chain risk and lead-time volatility (Track 3 expansion).
 #   f o r g O n e - A I  
  
+
+
+---
+
+## 🏭 Procurement Lifecycle Context (Source-to-Award)
+
+ForgeOne AI operates strictly at **Stage 3 (Pre-Award Evaluation)**—acting as an auditable, read-only decision-support bridge upstream of transactional ERPs (such as Oracle SCM or SAP Ariba):
+
+```
+[1. RFQ & Specs] ──► [2. Quote Collection] ──► [3. Pre-Award Evaluation] ──► [4. Board Review] ──► [5. PO & Award (ERP)]
+                                                      (ForgeOne AI)          (Audit Memo CSV)     (Oracle SCM / SAP)
+```
+
+### Why Read-Only? (Separation of Duties)
+Analytical evaluation is intentionally separated from transactional PO execution. ForgeOne AI has **zero endpoints** to contact, approve, or order from suppliers—preventing unreviewed AI outputs from triggering financial or legal commitments.
+
+### Procurement Rationale for Core Technical Features
+- **Deterministic Screening & Conflict Detection:** Evaluates mandatory specs (`ISO9001`, capacity, lead time, sustainability) with exact rules, eliminating silent *"no cert, no bid"* misses and surfacing conflicting documents (e.g., Profile vs. RFQ Response).
+- **Append-Only `ingestion_runs` & Snapshot Diff (`/runs/diff`):** Preserves immutable `run_id` snapshots with SHA-256 checksums so procurement teams can track vendor quote revisions cleanly.
+- **Grounded Hybrid RAG + Empty-Context Guardrail:** Combines Supabase PostgreSQL full-text search and cosine similarity via Reciprocal Rank Fusion (RRF), returning `"Not found in source."` with zero LLM calls when evidence is missing.
+- **Empirical RAG Evaluation Harness (`backend/eval/run_eval.py`):** Benchmarks FTS-only vs. Hybrid RRF on 25 golden cases and enforces 100% Refusal Accuracy and Faithfulness in CI before trusting outputs.
+
+### End-User Inputs (Read-Only Workflow)
+1. **Calibrate Priority Weights:** Choose `Balanced`, `Cost`, `Speed`, or drag sliders (`CUSTOM`) to re-rank eligible suppliers and inspect rank stability (`Sensitivity Matrix`).
+2. **Inspect Hard-Gate Eligibility & Evidence:** Click any check row on a supplier `Routing Card` to view plain-English audit reasons, Gemini-grounded explanations, and source snippets (`ExplainDrawer`).
+3. **Compare Quote Revisions:** Open `Compare Runs` to diff rank shifts, price/lead-time deltas, and added/resolved conflicts across `run_id` snapshots.
+4. **Export Pre-Award Audit Memo:** Click `Export Audit Memo` to download a Stage 4 CSV containing product name, `run_id`, SHA-256 checksum, normalized weights, ranked shortlist, and disqualification reasons.

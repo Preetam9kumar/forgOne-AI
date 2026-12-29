@@ -32,3 +32,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
     transition-duration: 0.001ms !important;
   }
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+  .no-print, button, input[type="range"] {
+    display: none !important;
+  }
+}
