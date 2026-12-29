@@ -10,14 +10,9 @@ python-dotenv
 pandas
 numpy
 
-# RAG / Azure AI Foundry integration
+# RAG core (local / provider-agnostic)
 langchain
 langchain-core
-langchain-community
-langchain-azure-ai
-langchain-openai
-azure-identity
-azure-search-documents
 
 # Production database driver (not needed for local SQLite dev)
 psycopg2-binary

@@ -13,9 +13,8 @@ RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r re
 COPY app ./app
 COPY data ./data
 
-# Runs as non-root — standard practice for a container that will sit behind
-# Azure Container Apps ingress.
-RUN useradd --create-home appuser
+# Runs as non-root — ensure appuser can write the SQLite DB file in /app.
+RUN useradd --create-home appuser && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000
