@@ -13,6 +13,14 @@ async function request(path, options = {}) {
 export const api = {
   health: () => request('/health'),
   evalLatest: () => request('/eval/latest'),
+  runs: () => request('/runs'),
+  runsDiff: (baseRunId, compareRunId) => {
+    const params = new URLSearchParams()
+    if (baseRunId) params.set('base_run_id', baseRunId)
+    if (compareRunId) params.set('compare_run_id', compareRunId)
+    const qs = params.toString()
+    return request(qs ? `/runs/diff?${qs}` : '/runs/diff')
+  },
   ingest: (packData) =>
     request('/ingest', {
       method: 'POST',
@@ -34,6 +42,8 @@ export const api = {
     })
     return request(`/rankings?${params}`)
   },
+  sensitivity: (runId) =>
+    request(runId ? `/rankings/sensitivity?run_id=${encodeURIComponent(runId)}` : '/rankings/sensitivity'),
   baseline: (runId) =>
     request(runId ? `/rankings/baseline?run_id=${encodeURIComponent(runId)}` : '/rankings/baseline'),
   explain: (supplierId, criterion, runId) => {

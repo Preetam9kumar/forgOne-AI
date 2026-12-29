@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import StampBadge from './StampBadge'
+import { formatAuditReason } from '../utils/formatReason'
 
 function fieldLabel(field) {
   return field.replaceAll('_', ' ')
 }
 
 /** One supplier's mandatory-constraint screen, presented as a routing /
- * traveler card: a fixed sequence of inspection stations, each stamped.
- * Order is used for its real meaning here -- a stable checklist a reviewer
- * can scan left to right, not an implied dependency between checks. */
+ * traveler card: a fixed sequence of inspection stations, each stamped. */
 export default function RoutingCard({ supplier, onInspect }) {
   const [openField, setOpenField] = useState(null)
 
@@ -42,8 +41,8 @@ export default function RoutingCard({ supplier, onInspect }) {
               <StampBadge status={check.status} small />
             </button>
             {openField === check.field && (
-              <p className="px-4 pb-3 pl-13 font-mono text-xs text-ink-soft leading-relaxed">
-                {check.reason}
+              <p className="px-4 pb-3 pl-13 font-mono text-xs text-ink-soft leading-relaxed break-words">
+                {formatAuditReason(check.reason)}
               </p>
             )}
           </li>

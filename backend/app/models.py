@@ -88,8 +88,7 @@ class Quotation(Base):
 
 class EvidenceChunk(Base):
     """Unstructured/free-text form of evidence for the RAG explanation layer.
-    Queried via PostgreSQL full-text search (with optional pgvector cosine
-    similarity when embeddings are present)."""
+    Queried via PostgreSQL full-text search + vector similarity (RRF)."""
     __tablename__ = "evidence_chunks"
     id = Column(Integer, primary_key=True, autoincrement=True)
     run_id = Column(String, ForeignKey("ingestion_runs.run_id"), nullable=True, index=True)
@@ -97,6 +96,7 @@ class EvidenceChunk(Base):
     doc_id = Column(String, nullable=False)
     source_field = Column(String, nullable=False)
     content = Column(String, nullable=False)
+    embedding = Column(JSON, nullable=True)
 
 
 class EvaluationRun(Base):

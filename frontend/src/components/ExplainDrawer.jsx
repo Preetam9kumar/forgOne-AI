@@ -1,9 +1,14 @@
+import { useState } from 'react'
+
 /** Citations render as small dashed-edge tags -- echoing the paper tags
  * hung on a physical part after inspection, each stamped with where the
  * finding came from. */
 export default function ExplainDrawer({ inspection, onClose }) {
+  const [showSnippets, setShowSnippets] = useState(false)
+
   if (!inspection) return null
   const { supplierId, field, loading, result, error } = inspection
+  const chunks = result?.matched_chunks || []
 
   return (
     <div className="border-2 border-ink bg-paper">
@@ -22,12 +27,12 @@ export default function ExplainDrawer({ inspection, onClose }) {
         </button>
       </div>
 
-      <div className="px-4 py-3">
+      <div className="px-4 py-3 space-y-3">
         {loading && <p className="font-mono text-xs text-ink-soft">Retrieving source evidence…</p>}
         {error && <p className="font-mono text-xs text-stamp-fail">{error}</p>}
         {result && (
           <>
-            <p className="text-sm leading-relaxed mb-3">{result.explanation}</p>
+            <p className="text-sm leading-relaxed">{result.explanation}</p>
             {result.citations.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {result.citations.map((c, i) => (
@@ -44,6 +49,33 @@ export default function ExplainDrawer({ inspection, onClose }) {
               <p className="font-mono text-[10px] text-ink-soft uppercase tracking-wide">
                 No source citation available
               </p>
+            )}
+
+            {chunks.length > 0 && (
+              <div className="pt-1 border-t border-paper-line">
+                <button
+                  type="button"
+                  onClick={() => setShowSnippets((v) => !v)}
+                  className="font-mono text-[10px] uppercase tracking-wider text-steel hover:underline"
+                >
+                  {showSnippets ? '▾ Hide matched source snippets' : `▸ View matched source snippets (${chunks.length})`}
+                </button>
+                {showSnippets && (
+                  <ul className="mt-2 space-y-2">
+                    {chunks.map((chunk, idx) => (
+                      <li key={idx} className="border border-paper-line bg-paper/80 p-2 font-mono text-[11px] space-y-1">
+                        <div className="text-[10px] text-ink-soft flex justify-between gap-2">
+                          <span>
+                            <strong className="text-ink">{chunk.doc_id}</strong> / {chunk.source_field}
+                          </span>
+                          {chunk.score !== undefined && <span>score: {chunk.score}</span>}
+                        </div>
+                        <p className="text-ink leading-relaxed font-sans text-xs">{chunk.content}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
           </>
         )}

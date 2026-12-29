@@ -67,6 +67,7 @@ def explain(
         return {
             "explanation": "Not found in source.",
             "citations": [],
+            "matched_chunks": [],
             "retriever_used": active_retriever,
             "matched_chunk_ids": [],
             "top_score": 0.0,
@@ -80,11 +81,22 @@ def explain(
     )
     explanation = llm.generate(SYSTEM_PROMPT, user_prompt)
     citations = [{"doc_id": c.doc_id, "source_field": c.source_field} for c in chunks]
+    matched_chunks = [
+        {
+            "chunk_id": c.chunk_id,
+            "doc_id": c.doc_id,
+            "source_field": c.source_field,
+            "content": c.content,
+            "score": round(float(c.score), 4),
+        }
+        for c in chunks
+    ]
     matched_chunk_ids = [c.chunk_id for c in chunks if c.chunk_id is not None]
     top_score = max((float(c.score) for c in chunks), default=0.0)
     return {
         "explanation": explanation,
         "citations": citations,
+        "matched_chunks": matched_chunks,
         "retriever_used": active_retriever,
         "matched_chunk_ids": matched_chunk_ids,
         "top_score": round(top_score, 4),

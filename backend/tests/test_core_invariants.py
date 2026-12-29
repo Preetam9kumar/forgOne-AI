@@ -4,8 +4,9 @@ from __future__ import annotations
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.api.routers.runs import diff_runs
 from app.eligibility.engine import (
-    CheckStatus,
+    EligibilityStatus,
     FactValue,
     Requirement,
     is_eligible,
@@ -16,6 +17,7 @@ from app.models import Base
 from app.rag.chain import RetrievedChunk, explain
 from app.ranking.engine import rank_suppliers
 from app.services import eligibility_service, ranking_service
+from app.services.explain_service import _DbHybridRetriever
 
 
 def _make_memory_db():
@@ -42,8 +44,8 @@ def test_eligibility_conflict_detection_and_disqualification():
     results = screen_supplier("crestpoint", reqs, facts)
     assert not is_eligible(results)
     statuses = {r.requirement_field: r.status for r in results}
-    assert statuses["capacity_units_per_month"] == CheckStatus.CONFLICT
-    assert statuses["certification"] == CheckStatus.FAIL
+    assert statuses["capacity_units_per_month"] == EligibilityStatus.CONFLICTING_DATA
+    assert statuses["certification"] == EligibilityStatus.FAIL
 
 
 def test_ranking_normalization_and_score_invariants():
@@ -75,12 +77,13 @@ def test_empty_context_guardrail_skips_llm_call():
     result = explain(EmptyRetriever(), llm, supplier_id="eastwind", criterion="quantum_tier")
     assert result["explanation"] == "Not found in source."
     assert result["citations"] == []
+    assert result["matched_chunks"] == []
     assert result["matched_chunk_ids"] == []
     assert result["top_score"] == 0.0
     assert llm.called is False
 
 
-def test_snapshot_reproducibility_across_two_ingest_runs():
+def test_snapshot_reproducibility_and_run_diff():
     db = _make_memory_db()
     pack_v1 = {
         "product": {
@@ -95,7 +98,9 @@ def test_snapshot_reproducibility_across_two_ingest_runs():
                 "location": "US",
                 "facts": [{"field": "capacity_units_per_month", "value": 6000, "source_doc": "v1.pdf", "source_field": "cap"}],
                 "quotation": {"unit_price": 10.0, "currency": "USD", "moq": 100, "lead_time_days": 15, "incoterm": "FOB", "valid_until": "2026-12-31"},
-                "evidence_text": [],
+                "evidence_text": [
+                    {"doc_id": "v1.pdf", "source_field": "cap", "content": "Capacity is 6,000 units per month."}
+                ],
             }
         ],
     }
@@ -107,7 +112,7 @@ def test_snapshot_reproducibility_across_two_ingest_runs():
                 "name": "Supplier One",
                 "location": "US",
                 "facts": [{"field": "capacity_units_per_month", "value": 2000, "source_doc": "v2.pdf", "source_field": "cap"}],
-                "quotation": {"unit_price": 10.0, "currency": "USD", "moq": 100, "lead_time_days": 15, "incoterm": "FOB", "valid_until": "2026-12-31"},
+                "quotation": {"unit_price": 12.0, "currency": "USD", "moq": 100, "lead_time_days": 20, "incoterm": "FOB", "valid_until": "2026-12-31"},
                 "evidence_text": [],
             }
         ],
@@ -127,3 +132,14 @@ def test_snapshot_reproducibility_across_two_ingest_runs():
     rank_v2 = ranking_service.rank(db, product_id="prod-test", run_id=r2["run_id"])
     assert len(rank_v1["ranked"]) == 1
     assert len(rank_v2["ranked"]) == 0
+
+    # Hybrid RRF retriever returns chunk for r1 and empty for out-of-scope query
+    retriever = _DbHybridRetriever(db, run_id=r1["run_id"], retrieval_strategy="hybrid_rrf")
+    hits = retriever.retrieve("capacity", supplier_id="s1")
+    assert len(hits) == 1
+    assert retriever.retrieve("quantum_encryption_tier", supplier_id="s1") == []
+
+    # Snapshot diff captures metric deltas
+    diff = diff_runs(base_run_id=r1["run_id"], compare_run_id=r2["run_id"], db=db)
+    assert diff["metric_deltas"][0]["price_delta"] == 2.0
+    assert diff["metric_deltas"][0]["lead_time_days_delta"] == 5.0

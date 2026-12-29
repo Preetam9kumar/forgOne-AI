@@ -17,17 +17,16 @@ function matchesPreset(weights, preset) {
 
 export default function PriorityDials({ weights, onChange }) {
   const total = DIALS.reduce((sum, d) => sum + (weights[d.key] ?? 0), 0) || 1
+  const isCustom = !Object.values(PRESETS).some((preset) => matchesPreset(weights, preset))
 
   return (
     <div className="border border-ink px-4 py-3 w-full">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <p className="font-mono text-[10px] tracking-widest uppercase text-ink-soft">
           Priority calibration
-          <span className="ml-2 text-ink/70">
-            (normalized to 100%)
-          </span>
+          <span className="ml-2 text-ink/70">(normalized to 100%)</span>
         </p>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {Object.keys(PRESETS).map((name) => {
             const active = matchesPreset(weights, PRESETS[name])
             return (
@@ -44,6 +43,11 @@ export default function PriorityDials({ weights, onChange }) {
               </button>
             )
           })}
+          {isCustom && (
+            <span className="font-mono text-[10px] uppercase tracking-wide border border-steel bg-steel text-paper px-2 py-1">
+              Custom
+            </span>
+          )}
         </div>
       </div>
 

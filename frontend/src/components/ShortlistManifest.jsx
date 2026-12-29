@@ -1,3 +1,5 @@
+import { formatAuditReason } from '../utils/formatReason'
+
 function ScoreGauge({ value }) {
   // value is 0..1 -- rendered as a machined dial readout, not a generic progress bar.
   const pct = Math.round(value * 100)
@@ -11,12 +13,22 @@ function ScoreGauge({ value }) {
   )
 }
 
-export default function ShortlistManifest({ ranked, excluded }) {
+export default function ShortlistManifest({ ranked, excluded, onExportMemo }) {
   return (
     <div className="border border-ink max-w-full overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-ink bg-ink text-paper">
-        <p className="font-mono text-[10px] tracking-widest uppercase">Manifest</p>
-        <h2 className="font-semibold">Ranked Shortlist</h2>
+      <div className="px-4 py-2.5 border-b border-ink bg-ink text-paper flex items-center justify-between gap-2">
+        <div>
+          <p className="font-mono text-[10px] tracking-widest uppercase">Manifest</p>
+          <h2 className="font-semibold">Ranked Shortlist</h2>
+        </div>
+        {onExportMemo && (
+          <button
+            onClick={onExportMemo}
+            className="font-mono text-[10px] uppercase tracking-wider border border-paper px-2.5 py-1 hover:bg-paper hover:text-ink transition-colors shrink-0"
+          >
+            Export Audit Memo
+          </button>
+        )}
       </div>
 
       <div className="overflow-x-auto">
@@ -52,7 +64,7 @@ export default function ShortlistManifest({ ranked, excluded }) {
           <ul className="space-y-1.5">
             {excluded.map((s) => (
               <li key={s.supplier_id} className="font-mono text-xs text-ink-soft break-words">
-                <span className="text-ink font-medium">{s.supplier_name}</span> — {s.reasons[0]}
+                <span className="text-ink font-medium">{s.supplier_name}</span> — {formatAuditReason(s.reasons[0])}
               </li>
             ))}
           </ul>

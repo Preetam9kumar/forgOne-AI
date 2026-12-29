@@ -1,0 +1,46 @@
+name: ForgeOne AI CI Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-quality-gate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: pytest tests/test_core_invariants.py -v
+
+      - name: Run offline RAG evaluation & enforce 100% refusal/faithfulness gate
+        run: |
+          python eval/run_eval.py --mode=offline
+          python -c "
+          import json, sys
+          report = json.load(open('eval/latest_report.json'))
+          m = report['metrics']
+          print('Hybrid RRF metrics:', m)
+          if m['refusal_accuracy'] < 1.0 or m['faithfulness'] < 1.0:
+              print('FAIL: Refusal Accuracy and Faithfulness must both be 100%!', file=sys.stderr)
+              sys.exit(1)
+          "

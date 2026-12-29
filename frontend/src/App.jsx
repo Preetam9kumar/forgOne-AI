@@ -7,7 +7,10 @@ import ShortlistManifest from './components/ShortlistManifest'
 import PriorityDials from './components/PriorityDials'
 import ExplainDrawer from './components/ExplainDrawer'
 import AuditEvalModal from './components/AuditEvalModal'
+import SensitivityCard from './components/SensitivityCard'
+import RunDiffPanel from './components/RunDiffPanel'
 import { SkeletonCard, SkeletonManifest } from './components/SkeletonLoader'
+import { formatAuditReason } from './utils/formatReason'
 
 const DEFAULT_WEIGHTS = {
   price: 0.35,
@@ -19,21 +22,28 @@ const DEFAULT_WEIGHTS = {
 export default function App() {
   const [eligibility, setEligibility] = useState([])
   const [rankingData, setRankingData] = useState({ ranked: [], excluded: [] })
+  const [sensitivityData, setSensitivityData] = useState(null)
   const [weights, setWeights] = useState(DEFAULT_WEIGHTS)
   const [inspection, setInspection] = useState(null)
   const [status, setStatus] = useState('loading') // loading | ready | needs-ingest | error
   const [errorMsg, setErrorMsg] = useState(null)
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showAuditModal, setShowAuditModal] = useState(false)
+  const [showRunDiff, setShowRunDiff] = useState(false)
   const [healthInfo, setHealthInfo] = useState(null)
   const [wakingMsg, setWakingMsg] = useState(null)
   const fileInputRef = useRef(null)
 
   const loadAll = useCallback(async (currentWeights) => {
     try {
-      const [elig, rank] = await Promise.all([api.eligibility(), api.rankings(currentWeights)])
+      const [elig, rank, sens] = await Promise.all([
+        api.eligibility(),
+        api.rankings(currentWeights),
+        api.sensitivity(),
+      ])
       setEligibility(elig)
       setRankingData(rank)
+      setSensitivityData(sens)
       setWakingMsg(null)
       setStatus('ready')
     } catch (err) {
@@ -122,6 +132,60 @@ export default function App() {
     }
   }
 
+  const handleExportMemo = async () => {
+    const runId = rankingData.run_id || healthInfo?.latest_run_id || 'unknown'
+    let checksum = 'unavailable'
+    try {
+      const runs = await api.runs()
+      const active = runs.find((r) => r.run_id === runId) || runs[0]
+      if (active?.checksum_sha256) checksum = active.checksum_sha256
+    } catch {
+      // keep fallback
+    }
+    const total =
+      weights.price + weights.lead_time_days + weights.quality_score + weights.sustainability_score || 1
+    const norm = {
+      cost: Math.round((weights.price / total) * 100),
+      speed: Math.round((weights.lead_time_days / total) * 100),
+      quality: Math.round((weights.quality_score / total) * 100),
+      sustainability: Math.round((weights.sustainability_score / total) * 100),
+    }
+    const rows = [
+      ['ForgeOne AI — Decision Audit Memo'],
+      ['Run ID', runId],
+      ['SHA-256 Checksum', checksum],
+      ['Normalized Weights', `Cost ${norm.cost}% | Speed ${norm.speed}% | Quality ${norm.quality}% | Sustainability ${norm.sustainability}%`],
+      [],
+      ['RANKED SHORTLIST'],
+      ['Rank', 'Supplier', 'Price (USD)', 'Lead Time (Days)', 'Composite Score'],
+      ...(rankingData.ranked || []).map((r) => [
+        r.rank,
+        r.supplier_id,
+        r.price?.toFixed(2) ?? '',
+        r.lead_time_days ?? '',
+        `${Math.round((r.score ?? 0) * 100)}%`,
+      ]),
+      [],
+      ['HELD / DISQUALIFIED SUPPLIERS'],
+      ['Supplier ID', 'Supplier Name', 'Disqualification Reason'],
+      ...(rankingData.excluded || []).map((s) => [
+        s.supplier_id,
+        s.supplier_name,
+        formatAuditReason(s.reasons?.[0] || ''),
+      ]),
+    ]
+    const csv = rows
+      .map((line) => line.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(','))
+      .join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `forgeone-audit-memo-${runId}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const stats = {
     total: eligibility.length,
     eligible: eligibility.filter((s) => s.eligible).length,
@@ -194,15 +258,25 @@ export default function App() {
           <div className="flex-1 min-w-0">
             <PriorityDials weights={weights} onChange={handleWeightsChange} />
           </div>
-          <div className="flex md:flex-col justify-end shrink-0">
+          <div className="flex md:flex-col justify-end gap-2 shrink-0">
             <button
               onClick={() => setShowUploadModal(true)}
               className="font-mono text-[10px] uppercase tracking-wider border border-ink px-3 py-2 hover:bg-ink hover:text-paper transition-colors whitespace-nowrap"
             >
               + Change Data Pack
             </button>
+            <button
+              onClick={() => setShowRunDiff((v) => !v)}
+              className={`font-mono text-[10px] uppercase tracking-wider border border-ink px-3 py-2 transition-colors whitespace-nowrap ${
+                showRunDiff ? 'bg-ink text-paper' : 'hover:bg-ink hover:text-paper'
+              }`}
+            >
+              Compare Runs
+            </button>
           </div>
         </div>
+
+        <RunDiffPanel open={showRunDiff} onClose={() => setShowRunDiff(false)} />
 
         {showUploadModal && (
           <div
@@ -283,7 +357,14 @@ export default function App() {
             {status === 'loading' ? (
               <SkeletonManifest />
             ) : (
-              <ShortlistManifest ranked={rankingData.ranked} excluded={rankingData.excluded} />
+              <>
+                <ShortlistManifest
+                  ranked={rankingData.ranked}
+                  excluded={rankingData.excluded}
+                  onExportMemo={handleExportMemo}
+                />
+                <SensitivityCard sensitivity={sensitivityData} />
+              </>
             )}
             <ExplainDrawer inspection={inspection} onClose={() => setInspection(null)} />
           </div>

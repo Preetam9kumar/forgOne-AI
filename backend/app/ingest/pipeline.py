@@ -23,6 +23,7 @@ from app.models import (
     Supplier,
     SupplierFact,
 )
+from app.services.explain_service import _local_hash_embedding
 
 
 def compute_checksum(path: Path) -> str:
@@ -147,6 +148,7 @@ def ingest_pack(
                         doc_id=chunk.doc_id,
                         source_field=chunk.source_field,
                         content=chunk.content,
+                        embedding=_local_hash_embedding(f"{chunk.content} {chunk.source_field}"),
                     )
                 )
                 chunk_count += 1

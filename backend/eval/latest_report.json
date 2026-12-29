@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-29T18:15:00+00:00",
+  "generated_at": "2026-12-29T19:55:00+00:00",
   "mode": "offline",
-  "retriever_mode": "postgres_fts_hybrid",
+  "retriever_mode": "postgres_hybrid",
   "run_id": null,
   "k": 5,
   "total_cases": 25,
@@ -13,6 +13,26 @@
     "faithfulness": 1.0,
     "latency_p50_ms": 0.0,
     "latency_p95_ms": 0.0
+  },
+  "comparison": {
+    "fts_only": {
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "citation_precision": 1.0,
+      "refusal_accuracy": 1.0,
+      "faithfulness": 1.0,
+      "latency_p50_ms": 0.0,
+      "latency_p95_ms": 0.0
+    },
+    "hybrid_rrf": {
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "citation_precision": 1.0,
+      "refusal_accuracy": 1.0,
+      "faithfulness": 1.0,
+      "latency_p50_ms": 0.0,
+      "latency_p95_ms": 0.0
+    }
   },
   "cases": []
 }
