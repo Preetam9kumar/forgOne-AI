@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r re
 
 COPY app ./app
 COPY data ./data
+COPY eval ./eval
 
 # Runs as non-root — ensure appuser can write the SQLite DB file in /app.
 RUN useradd --create-home appuser && chown -R appuser:appuser /app
