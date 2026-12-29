@@ -14,6 +14,7 @@ from app.api.routers import (
     monitoring as monitoring_router,
     rankings,
     runs as runs_router,
+    s2a as s2a_router,
 )
 from app.config import settings
 from app.db import get_db, init_db
@@ -85,3 +86,4 @@ app.include_router(ingest_router.router)
 app.include_router(monitoring_router.router)
 app.include_router(eval_router.router)
 app.include_router(runs_router.router)
+app.include_router(s2a_router.router)

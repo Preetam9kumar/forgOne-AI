@@ -106,3 +106,59 @@ class EvaluationRun(Base):
     value = Column(Float, nullable=False)
     notes = Column(String)
     created_at = Column(DateTime, default=utcnow)
+
+
+class RFQ(Base):
+    """Stage 1: Request for Quotation & product specification header."""
+    __tablename__ = "rfqs"
+    rfq_id = Column(String, primary_key=True)
+    product_id = Column(String, ForeignKey("products.id"), nullable=False, index=True)
+    title = Column(String, nullable=False)
+    target_qty = Column(Integer, nullable=False)
+    status = Column(String, default="OPEN", nullable=False)  # DRAFT, OPEN, EVALUATING, IN_REVIEW, AWARDED
+    default_weights = Column(JSON, nullable=True)
+    created_by = Column(String, default="system", nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class ConflictOverride(Base):
+    """Stage 4: Explicit human override for conflicting or missing-data holds."""
+    __tablename__ = "conflict_overrides"
+    override_id = Column(String, primary_key=True)
+    run_id = Column(String, ForeignKey("ingestion_runs.run_id"), nullable=False, index=True)
+    supplier_id = Column(String, ForeignKey("suppliers.id"), nullable=False, index=True)
+    field_name = Column(String, nullable=False)
+    selected_value = Column(JSON, nullable=False)
+    source_doc = Column(String, nullable=True)
+    reviewer_name = Column(String, nullable=False)
+    reason = Column(String, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class AuditDecision(Base):
+    """Stage 4: Workflow state transitions (SHORTLISTED, APPROVED, REJECTED)."""
+    __tablename__ = "audit_decisions"
+    decision_id = Column(String, primary_key=True)
+    run_id = Column(String, ForeignKey("ingestion_runs.run_id"), nullable=False, index=True)
+    supplier_id = Column(String, ForeignKey("suppliers.id"), nullable=False, index=True)
+    status = Column(String, nullable=False)  # PENDING_REVIEW, SHORTLISTED, APPROVED, REJECTED
+    reviewer_name = Column(String, nullable=False)
+    justification = Column(String, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class PurchaseOrder(Base):
+    """Stage 5: Draft/Issued Purchase Order locked to an APPROVED supplier's run_id."""
+    __tablename__ = "purchase_orders"
+    po_number = Column(String, primary_key=True)  # PO-YYYY-XXXX
+    rfq_id = Column(String, ForeignKey("rfqs.rfq_id"), nullable=True, index=True)
+    run_id = Column(String, ForeignKey("ingestion_runs.run_id"), nullable=False, index=True)
+    supplier_id = Column(String, ForeignKey("suppliers.id"), nullable=False, index=True)
+    unit_price = Column(Float, nullable=False)
+    quantity = Column(Integer, nullable=False)
+    total_amount = Column(Float, nullable=False)
+    lead_time_days = Column(Integer, nullable=True)
+    incoterm = Column(String, nullable=True)
+    status = Column(String, default="DRAFT", nullable=False)  # DRAFT, ISSUED
+    created_by = Column(String, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)

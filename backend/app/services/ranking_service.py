@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.ingest.pipeline import get_latest_run_id
-from app.models import Quotation, SupplierFact
+from app.models import ConflictOverride, Quotation, SupplierFact
 from app.ranking.engine import DEFAULT_SENSITIVITY_SCENARIOS, rank_suppliers, sensitivity_analysis
 from app.services.eligibility_service import screen_all
 
@@ -29,11 +29,21 @@ def _eligible_supplier_rows(
         sustainability = s_query.first()
         if q is None:
             continue
+        lead_time = q.lead_time_days
+        if lead_time is None and resolved_run is not None:
+            ov_lt = (
+                db.query(ConflictOverride)
+                .filter_by(run_id=resolved_run, supplier_id=sid, field_name="lead_time_days")
+                .order_by(ConflictOverride.created_at.desc())
+                .first()
+            )
+            if ov_lt is not None and ov_lt.selected_value is not None:
+                lead_time = int(ov_lt.selected_value)
         rows.append(
             {
                 "supplier_id": sid,
                 "price": q.unit_price,
-                "lead_time_days": q.lead_time_days,
+                "lead_time_days": lead_time,
                 "quality_score": float(sustainability.value) if sustainability else 3.0,
                 "sustainability_score": float(sustainability.value) if sustainability else 3.0,
             }

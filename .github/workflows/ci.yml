@@ -30,7 +30,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run unit tests
-        run: pytest tests/test_core_invariants.py -v
+        run: pytest tests/test_core_invariants.py tests/test_s2a_lifecycle.py -v
 
       - name: Run offline RAG evaluation & enforce 100% refusal/faithfulness gate
         run: |

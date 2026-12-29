@@ -6,13 +6,15 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.eligibility.engine import (
+    EligibilityStatus,
     FactValue,
     Requirement,
+    evaluate_requirement,
     is_eligible,
     screen_supplier,
 )
 from app.ingest.pipeline import get_latest_run_id
-from app.models import Product, Requirement as RequirementModel, Supplier, SupplierFact
+from app.models import ConflictOverride, Product, Requirement as RequirementModel, Supplier, SupplierFact
 
 
 def _resolve_run_id(db: Session, product_id: str, run_id: str | None) -> str | None:
@@ -47,6 +49,18 @@ def _requirements(db: Session, product_id: str, run_id: str | None = None) -> li
     ]
 
 
+def _overrides_by_field(db: Session, supplier_id: str, run_id: str | None) -> dict[str, ConflictOverride]:
+    if run_id is None:
+        return {}
+    rows = (
+        db.query(ConflictOverride)
+        .filter_by(supplier_id=supplier_id, run_id=run_id)
+        .order_by(ConflictOverride.created_at.asc())
+        .all()
+    )
+    return {r.field_name: r for r in rows}
+
+
 def screen(db: Session, supplier_id: str, product_id: str = "prod-001", run_id: str | None = None) -> dict | None:
     supplier = db.get(Supplier, supplier_id)
     if supplier is None:
@@ -54,22 +68,55 @@ def screen(db: Session, supplier_id: str, product_id: str = "prod-001", run_id: 
     resolved_run = _resolve_run_id(db, product_id, run_id)
     requirements = _requirements(db, product_id, resolved_run)
     facts = _facts_by_field(db, supplier_id, resolved_run)
+    overrides = _overrides_by_field(db, supplier_id, resolved_run)
+
+    req_by_field = {req.field: req for req in requirements}
     results = screen_supplier(supplier_id, requirements, facts)
+
+    checks_out = []
+    final_results = []
+    for r in results:
+        ov = overrides.get(r.requirement_field)
+        if ov is not None and r.status in (EligibilityStatus.CONFLICTING_DATA, EligibilityStatus.INSUFFICIENT_DATA):
+            req = req_by_field[r.requirement_field]
+            overridden_fact = FactValue(
+                value=ov.selected_value,
+                source_doc=ov.source_doc or "human_override",
+                source_field=f"override:{ov.reviewer_name}",
+                confidence=1.0,
+            )
+            re_eval = evaluate_requirement(supplier_id, req, [overridden_fact])
+            final_results.append(re_eval)
+            checks_out.append(
+                {
+                    "field": r.requirement_field,
+                    "operator": r.operator,
+                    "required_value": r.required_value,
+                    "status": re_eval.status.value,
+                    "overridden": True,
+                    "override_label": "PASS – OVERRIDDEN" if re_eval.status == EligibilityStatus.PASS else "FAIL – OVERRIDDEN",
+                    "reason": f"Overridden by {ov.reviewer_name}: {ov.reason} (selected {ov.selected_value!r}; {re_eval.reason})",
+                }
+            )
+        else:
+            final_results.append(r)
+            checks_out.append(
+                {
+                    "field": r.requirement_field,
+                    "operator": r.operator,
+                    "required_value": r.required_value,
+                    "status": r.status.value,
+                    "overridden": False,
+                    "reason": r.reason,
+                }
+            )
+
     return {
         "supplier_id": supplier_id,
         "supplier_name": supplier.name,
         "run_id": resolved_run,
-        "eligible": is_eligible(results),
-        "checks": [
-            {
-                "field": r.requirement_field,
-                "operator": r.operator,
-                "required_value": r.required_value,
-                "status": r.status.value,
-                "reason": r.reason,
-            }
-            for r in results
-        ],
+        "eligible": is_eligible(final_results),
+        "checks": checks_out,
     }
 
 

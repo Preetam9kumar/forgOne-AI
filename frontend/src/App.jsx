@@ -9,6 +9,11 @@ import ExplainDrawer from './components/ExplainDrawer'
 import AuditEvalModal from './components/AuditEvalModal'
 import SensitivityCard from './components/SensitivityCard'
 import RunDiffPanel from './components/RunDiffPanel'
+import CreateRfqModal from './components/CreateRfqModal'
+import QuoteIntakeModal from './components/QuoteIntakeModal'
+import OverrideModal from './components/OverrideModal'
+import AwardPoModal from './components/AwardPoModal'
+import DraftMessageModal from './components/DraftMessageModal'
 import { SkeletonCard, SkeletonManifest } from './components/SkeletonLoader'
 import { formatAuditReason } from './utils/formatReason'
 
@@ -30,20 +35,29 @@ export default function App() {
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showAuditModal, setShowAuditModal] = useState(false)
   const [showRunDiff, setShowRunDiff] = useState(false)
+  const [activeStage, setActiveStage] = useState(3)
+  const [showRfqModal, setShowRfqModal] = useState(false)
+  const [showQuoteModal, setShowQuoteModal] = useState(false)
+  const [showOverrideModal, setShowOverrideModal] = useState(false)
+  const [showPoModal, setShowPoModal] = useState(false)
+  const [showDraftModal, setShowDraftModal] = useState(false)
+  const [rfqs, setRfqs] = useState([])
   const [healthInfo, setHealthInfo] = useState(null)
   const [wakingMsg, setWakingMsg] = useState(null)
   const fileInputRef = useRef(null)
 
   const loadAll = useCallback(async (currentWeights) => {
     try {
-      const [elig, rank, sens] = await Promise.all([
+      const [elig, rank, sens, rfqList] = await Promise.all([
         api.eligibility(),
         api.rankings(currentWeights),
         api.sensitivity(),
+        api.listRfqs().catch(() => []),
       ])
       setEligibility(elig)
       setRankingData(rank)
       setSensitivityData(sens)
+      setRfqs(rfqList)
       setWakingMsg(null)
       setStatus('ready')
     } catch (err) {
@@ -188,6 +202,14 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
+  const handleSelectStage = (stageId) => {
+    setActiveStage(stageId)
+    if (stageId === 1) setShowRfqModal(true)
+    if (stageId === 2) setShowQuoteModal(true)
+    if (stageId === 4) setShowOverrideModal(true)
+    if (stageId === 5) setShowPoModal(true)
+  }
+
   const stats = {
     total: eligibility.length,
     eligible: eligibility.filter((s) => s.eligible).length,
@@ -241,7 +263,12 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <Header productName="Precision Enclosure Assembly" stats={stats} />
-      <BoundaryStrip onOpenAudit={() => setShowAuditModal(true)} />
+      <BoundaryStrip
+        activeStage={activeStage}
+        onSelectStage={handleSelectStage}
+        onOpenAudit={() => setShowAuditModal(true)}
+        onExportMemo={handleExportMemo}
+      />
 
       {wakingMsg && (
         <div className="bg-steel/10 border-b border-steel px-6 py-2 font-mono text-xs text-steel">
@@ -253,6 +280,50 @@ export default function App() {
         open={showAuditModal}
         onClose={() => setShowAuditModal(false)}
         health={healthInfo}
+      />
+      <CreateRfqModal
+        open={showRfqModal}
+        onClose={() => {
+          setShowRfqModal(false)
+          setActiveStage(3)
+        }}
+        onCreated={() => loadAll(weights)}
+      />
+      <QuoteIntakeModal
+        open={showQuoteModal}
+        onClose={() => {
+          setShowQuoteModal(false)
+          setActiveStage(3)
+        }}
+        rfqs={rfqs}
+        onSubmitted={() => loadAll(weights)}
+      />
+      <OverrideModal
+        open={showOverrideModal}
+        onClose={() => {
+          setShowOverrideModal(false)
+          setActiveStage(3)
+        }}
+        eligibility={eligibility}
+        runId={rankingData.run_id || healthInfo?.latest_run_id}
+        onUpdated={() => loadAll(weights)}
+      />
+      <AwardPoModal
+        open={showPoModal}
+        onClose={() => {
+          setShowPoModal(false)
+          setActiveStage(3)
+        }}
+        ranked={rankingData.ranked}
+        rfqs={rfqs}
+        runId={rankingData.run_id || healthInfo?.latest_run_id}
+        onCreated={() => loadAll(weights)}
+      />
+      <DraftMessageModal
+        open={showDraftModal}
+        onClose={() => setShowDraftModal(false)}
+        eligibility={eligibility}
+        runId={rankingData.run_id || healthInfo?.latest_run_id}
       />
 
       <main className="px-6 py-6 max-w-6xl mx-auto space-y-6">
@@ -274,6 +345,12 @@ export default function App() {
               }`}
             >
               Compare Runs
+            </button>
+            <button
+              onClick={() => setShowDraftModal(true)}
+              className="font-mono text-[10px] uppercase tracking-wider border border-steel text-steel px-3 py-2 hover:bg-steel hover:text-paper transition-colors whitespace-nowrap"
+            >
+              Draft Email
             </button>
           </div>
         </div>
