@@ -190,26 +190,37 @@ export default function App() {
       />
 
       <main className="px-6 py-6 max-w-6xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <PriorityDials weights={weights} onChange={handleWeightsChange} />
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            onClick={() => setShowUploadModal(true)}
-            className="font-mono text-[10px] uppercase tracking-wider border border-ink px-3 py-1 hover:bg-ink hover:text-paper transition-colors"
-          >
-            + Change Data Pack
-          </button>
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <PriorityDials weights={weights} onChange={handleWeightsChange} />
+          </div>
+          <div className="flex md:flex-col justify-end shrink-0">
+            <button
+              onClick={() => setShowUploadModal(true)}
+              className="font-mono text-[10px] uppercase tracking-wider border border-ink px-3 py-2 hover:bg-ink hover:text-paper transition-colors whitespace-nowrap"
+            >
+              + Change Data Pack
+            </button>
+          </div>
         </div>
 
         {showUploadModal && (
-          <div className="fixed inset-0 bg-ink/40 flex items-center justify-center p-4 z-50">
-            <div className="border-2 border-ink bg-paper p-6 max-w-md w-full space-y-4 shadow-xl">
+          <div
+            className="fixed inset-0 bg-ink/50 flex items-center justify-center p-4 z-50"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Ingest Challenge Pack"
+            onClick={() => setShowUploadModal(false)}
+          >
+            <div
+              className="border-2 border-ink bg-paper p-6 max-w-md w-full space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="flex justify-between items-center border-b border-ink pb-2">
-                <h3 className="font-semibold text-sm uppercase font-mono">Ingest Challenge Pack</h3>
+                <h3 className="font-semibold text-sm uppercase font-mono">Change / Ingest Data Pack</h3>
                 <button
                   onClick={() => setShowUploadModal(false)}
+                  aria-label="Close Data Pack modal"
                   className="font-mono text-xs border border-ink px-2 py-0.5 hover:bg-ink hover:text-paper"
                 >
                   ✕
@@ -231,6 +242,16 @@ export default function App() {
                 >
                   Upload JSON File
                 </button>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={(e) => {
+                    handleFileUpload(e)
+                    e.target.value = ''
+                  }}
+                  accept=".json"
+                  className="hidden"
+                />
               </div>
             </div>
           </div>
@@ -255,7 +276,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-4 md:sticky md:top-6">
             <p className="font-mono text-[10px] tracking-widest uppercase text-ink-soft">
               Ranking
             </p>

@@ -17,6 +17,15 @@ export default function AuditEvalModal({ open, onClose, health }) {
       .finally(() => setLoading(false))
   }, [open])
 
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
   if (!open) return null
 
   const metrics = report?.metrics || {}
@@ -24,14 +33,24 @@ export default function AuditEvalModal({ open, onClose, health }) {
   const retrieverMode = health?.retriever_mode || report?.retriever_mode || '—'
 
   return (
-    <div className="fixed inset-0 bg-ink/40 flex items-center justify-center p-4 z-50">
-      <div className="border-2 border-ink bg-paper p-6 max-w-lg w-full space-y-4 shadow-xl">
+    <div
+      className="fixed inset-0 bg-ink/50 flex items-center justify-center p-4 z-50"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Audit and RAG Evaluation"
+      onClick={onClose}
+    >
+      <div
+        className="border-2 border-ink bg-paper p-6 max-w-lg w-full space-y-4 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex justify-between items-center border-b border-ink pb-2">
           <h3 className="font-mono text-sm uppercase font-semibold tracking-wide">
             Audit &amp; RAG Evaluation
           </h3>
           <button
             onClick={onClose}
+            aria-label="Close Audit and Evaluation modal"
             className="font-mono text-xs border border-ink px-2 py-0.5 hover:bg-ink hover:text-paper"
           >
             ✕
@@ -39,14 +58,14 @@ export default function AuditEvalModal({ open, onClose, health }) {
         </div>
 
         <div className="flex flex-wrap gap-2 font-mono text-[10px] uppercase">
-          <span className="border border-ink px-2 py-0.5 bg-paper">
+          <span className="border border-ink px-2 py-0.5 bg-paper text-ink">
             Retriever: <strong>{retrieverMode}</strong>
           </span>
-          <span className="border border-steel text-steel px-2 py-0.5">
+          <span className="border border-ink px-2 py-0.5 bg-paper text-ink">
             Run ID: <strong>{activeRunId}</strong>
           </span>
           {health?.llm_mode && (
-            <span className="border border-ink/50 px-2 py-0.5 text-ink-soft">
+            <span className="border border-ink px-2 py-0.5 bg-paper text-ink">
               LLM: <strong>{health.llm_mode}</strong>
             </span>
           )}
