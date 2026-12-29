@@ -1,23 +1,24 @@
+import time
 from contextlib import asynccontextmanager
 
-import time
-
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.config import settings
-from app.db import get_db, init_db
-from app.logging_config import configure_logging
-from app.metrics import metrics
 from app.api.routers import (
     eligibility,
-    rankings,
+    eval as eval_router,
     explain,
     ingest as ingest_router,
     monitoring as monitoring_router,
+    rankings,
 )
+from app.config import settings
+from app.db import get_db, init_db
+from app.ingest.pipeline import get_latest_run_id
+from app.logging_config import configure_logging
+from app.metrics import metrics
 
 
 @asynccontextmanager
@@ -29,9 +30,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="ForgeOne AI — Manufacturing Decision Copilot",
-    description="Decision support only. No supplier is contacted, approved, "
-                 "or ordered from through this API.",
-    version="0.1.0",
+    description=(
+        "Decision support only. No supplier is contacted, approved, "
+        "or ordered from through this API."
+    ),
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -65,7 +68,13 @@ def health(db: Session = Depends(get_db)) -> dict:
         db.execute(text("SELECT 1"))
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Database connection unavailable") from exc
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "retriever_mode": settings.retriever_mode,
+        "auth_mode": settings.auth_mode,
+        "llm_mode": "gemini" if settings.gemini_enabled else "offline_echo",
+        "latest_run_id": get_latest_run_id(db),
+    }
 
 
 app.include_router(eligibility.router)
@@ -73,3 +82,4 @@ app.include_router(rankings.router)
 app.include_router(explain.router)
 app.include_router(ingest_router.router)
 app.include_router(monitoring_router.router)
+app.include_router(eval_router.router)

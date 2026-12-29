@@ -11,6 +11,7 @@ router = APIRouter(tags=["explain"])
 def explain_supplier(
     supplier_id: str,
     criterion: str = Query(..., description="e.g. certification, lead_time_days, sustainability_score"),
+    run_id: str | None = Query(default=None, description="Optional snapshot run_id for reproducibility"),
     db: Session = Depends(get_db),
 ):
-    return explain_service.explain_supplier(db, supplier_id, criterion)
+    return explain_service.explain_supplier(db, supplier_id, criterion, run_id=run_id)

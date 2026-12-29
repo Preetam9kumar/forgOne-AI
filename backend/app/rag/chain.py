@@ -1,21 +1,17 @@
 """Grounded explanation layer.
 
 Design choice: this is a plain retrieve-then-generate function, not an
-autonomous LangChain agent. The task is narrow (explain one supplier's
-result on one criterion using only supplied evidence) — an agent's freedom
-to take extra, unplanned steps would only widen the hallucination surface
-for no benefit here.
+autonomous agent. The task is narrow (explain one supplier's result on one
+criterion using only supplied evidence) — an agent's freedom to take extra,
+unplanned steps would only widen the hallucination surface for no benefit here.
 
 Retriever and ChatModel are Protocols (structural typing) so this module is
-fully unit-testable with fakes and has zero hard dependency on Azure being
-reachable. `build_azure_chain()` provides the real production wiring; its
-imports are deferred so importing this module never requires the azure
-packages to be installed or configured.
+fully unit-testable with fakes and has zero hard dependency on external APIs.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Protocol, Iterable
+from typing import Iterable, Protocol
 
 
 @dataclass(frozen=True)
@@ -24,6 +20,8 @@ class RetrievedChunk:
     doc_id: str
     source_field: str
     supplier_id: str
+    chunk_id: int | None = None
+    score: float = 0.0
 
 
 class Retriever(Protocol):
@@ -56,20 +54,23 @@ def explain(
     supplier_id: str,
     criterion: str,
     k: int = 5,
+    retriever_used: str | None = None,
 ) -> dict:
-    """Returns {"explanation": str, "citations": [{"doc_id", "source_field"}, ...]}.
-    Falls back to a fixed 'Not found in source.' string (no LLM call at all)
-    when retrieval returns nothing -- cheaper and strictly safer than asking
-    the model to explain an empty context."""
-    # supplier_id is passed separately as a filter/routing key, not mixed into
-    # the free-text query -- a supplier's own name tends to appear in its own
-    # evidence text, which would make naive keyword matching trivially "match"
-    # regardless of whether the criterion is actually covered by any source.
+    """Returns explanation, citations, and retrieval metadata.
+    Falls back to a fixed 'Not found in source.' string (zero LLM calls)
+    when retrieval returns nothing."""
     query = criterion.replace("_", " ")
     chunks = retriever.retrieve(query, supplier_id=supplier_id, k=k)
+    active_retriever = retriever_used or getattr(retriever, "mode", retriever.__class__.__name__)
 
     if not chunks:
-        return {"explanation": "Not found in source.", "citations": []}
+        return {
+            "explanation": "Not found in source.",
+            "citations": [],
+            "retriever_used": active_retriever,
+            "matched_chunk_ids": [],
+            "top_score": 0.0,
+        }
 
     context = format_context(chunks)
     user_prompt = (
@@ -79,15 +80,15 @@ def explain(
     )
     explanation = llm.generate(SYSTEM_PROMPT, user_prompt)
     citations = [{"doc_id": c.doc_id, "source_field": c.source_field} for c in chunks]
-    return {"explanation": explanation, "citations": citations}
-
-
-def _normalize_azure_openai_endpoint(endpoint: str) -> str:
-    stripped = endpoint.rstrip("/")
-    for suffix in ("/openai/v1", "/openai/v1/responses"):
-        if stripped.endswith(suffix):
-            return stripped[: -len(suffix)]
-    return stripped
+    matched_chunk_ids = [c.chunk_id for c in chunks if c.chunk_id is not None]
+    top_score = max((float(c.score) for c in chunks), default=0.0)
+    return {
+        "explanation": explanation,
+        "citations": citations,
+        "retriever_used": active_retriever,
+        "matched_chunk_ids": matched_chunk_ids,
+        "top_score": round(top_score, 4),
+    }
 
 
 def build_gemini_llm() -> ChatModel:
@@ -126,80 +127,3 @@ def build_gemini_llm() -> ChatModel:
             return text or "Not found in source."
 
     return _GeminiLLMAdapter()
-
-
-def build_azure_chain():
-    """Production wiring against Azure AI Foundry + Azure AI Search.
-    Uses Azure OpenAI API-key auth when provided, otherwise falls back to the
-    Azure AI Foundry project-endpoint path with token-based auth.
-    """
-    from langchain_community.vectorstores.azuresearch import AzureSearch
-    from langchain_core.messages import HumanMessage, SystemMessage
-
-    from app.config import settings
-
-    if settings.azure_openai_endpoint and settings.azure_openai_api_key:
-        from langchain_openai import AzureChatOpenAI, AzureOpenAIEmbeddings
-
-        embeddings = AzureOpenAIEmbeddings(
-            azure_endpoint=_normalize_azure_openai_endpoint(settings.azure_openai_endpoint),
-            api_key=settings.azure_openai_api_key,
-            api_version=settings.azure_openai_api_version,
-            deployment=settings.azure_embedding_deployment,
-        )
-        chat_model = AzureChatOpenAI(
-            azure_endpoint=_normalize_azure_openai_endpoint(settings.azure_openai_endpoint),
-            api_key=settings.azure_openai_api_key,
-            api_version=settings.azure_openai_api_version,
-            deployment_name=settings.azure_chat_deployment,
-            temperature=0,
-        )
-    else:
-        from azure.identity import DefaultAzureCredential
-        from langchain_azure_ai.chat_models import AzureAIOpenAIApiChatModel
-        from langchain_azure_ai.embeddings import AzureAIOpenAIApiEmbeddingsModel
-
-        credential = DefaultAzureCredential()
-
-        embeddings = AzureAIOpenAIApiEmbeddingsModel(
-            project_endpoint=settings.azure_ai_project_endpoint,
-            credential=credential,
-            model=settings.azure_embedding_deployment,
-        )
-        chat_model = AzureAIOpenAIApiChatModel(
-            project_endpoint=settings.azure_ai_project_endpoint,
-            credential=credential,
-            model=settings.azure_chat_deployment,
-            temperature=0,
-        )
-
-    vector_store = AzureSearch(
-        azure_search_endpoint=settings.azure_search_endpoint,
-        index_name=settings.azure_search_index_name,
-        embedding_function=embeddings.embed_query,
-    )
-
-    class _AzureRetrieverAdapter:
-        def retrieve(self, query: str, supplier_id: str, k: int = 5) -> list[RetrievedChunk]:
-            docs = vector_store.similarity_search(
-                query,
-                k=k,
-                search_type="hybrid",
-                filters=f"supplier_id eq '{supplier_id}'",
-            )
-            return [
-                RetrievedChunk(
-                    content=d.page_content,
-                    doc_id=d.metadata.get("doc_id", "unknown"),
-                    source_field=d.metadata.get("source_field", "unknown"),
-                    supplier_id=supplier_id,
-                )
-                for d in docs
-            ]
-
-    class _AzureLLMAdapter:
-        def generate(self, system: str, user: str) -> str:
-            resp = chat_model.invoke([SystemMessage(content=system), HumanMessage(content=user)])
-            return resp.content
-
-    return _AzureRetrieverAdapter(), _AzureLLMAdapter()

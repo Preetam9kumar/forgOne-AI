@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "description": "Curated golden RAG evaluation dataset for ForgeOne AI (25 cases across direct factual, synonym/paraphrase, conflicting facts, and out-of-scope refusal).",
+  "cases": [
+    {"id": "G01", "category": "direct_factual", "supplier_id": "aster", "criterion": "certification", "expected_docs": ["Aster_Supplier_Profile.pdf"], "should_refuse": false},
+    {"id": "G02", "category": "direct_factual", "supplier_id": "aster", "criterion": "sustainability_score", "expected_docs": ["Aster_Sustainability_Report.pdf"], "should_refuse": false},
+    {"id": "G03", "category": "direct_factual", "supplier_id": "borealis", "criterion": "certification", "expected_docs": ["Borealis_Profile.pdf"], "should_refuse": false},
+    {"id": "G04", "category": "direct_factual", "supplier_id": "deltaforge", "criterion": "certification", "expected_docs": ["DeltaForge_Profile.pdf"], "should_refuse": false},
+    {"id": "G05", "category": "direct_factual", "supplier_id": "eastwind", "criterion": "certification", "expected_docs": ["Eastwind_Profile.pdf"], "should_refuse": false},
+    {"id": "G06", "category": "direct_factual", "supplier_id": "aster", "criterion": "ISO9001", "expected_docs": ["Aster_Supplier_Profile.pdf"], "should_refuse": false},
+    {"id": "G07", "category": "direct_factual", "supplier_id": "eastwind", "criterion": "SA8000", "expected_docs": ["Eastwind_Profile.pdf"], "should_refuse": false},
+    {"id": "G08", "category": "direct_factual", "supplier_id": "deltaforge", "criterion": "ISO14001", "expected_docs": ["DeltaForge_Profile.pdf"], "should_refuse": false},
+
+    {"id": "G09", "category": "synonym_paraphrase", "supplier_id": "aster", "criterion": "environmental", "expected_docs": ["Aster_Sustainability_Report.pdf"], "should_refuse": false},
+    {"id": "G10", "category": "synonym_paraphrase", "supplier_id": "aster", "criterion": "solar waste green", "expected_docs": ["Aster_Sustainability_Report.pdf"], "should_refuse": false},
+    {"id": "G11", "category": "synonym_paraphrase", "supplier_id": "aster", "criterion": "audited by TUV", "expected_docs": ["Aster_Supplier_Profile.pdf"], "should_refuse": false},
+    {"id": "G12", "category": "synonym_paraphrase", "supplier_id": "eastwind", "criterion": "social accountability ethics", "expected_docs": ["Eastwind_Profile.pdf"], "should_refuse": false},
+    {"id": "G13", "category": "synonym_paraphrase", "supplier_id": "crestpoint", "criterion": "monthly production volume", "expected_docs": ["Crestpoint_Profile.pdf", "Crestpoint_RFQ_Response.pdf"], "should_refuse": false},
+    {"id": "G14", "category": "synonym_paraphrase", "supplier_id": "crestpoint", "criterion": "shift throughput", "expected_docs": ["Crestpoint_Profile.pdf", "Crestpoint_RFQ_Response.pdf"], "should_refuse": false},
+    {"id": "G15", "category": "synonym_paraphrase", "supplier_id": "deltaforge", "criterion": "iso application status", "expected_docs": ["DeltaForge_Profile.pdf"], "should_refuse": false},
+
+    {"id": "G16", "category": "conflicting_facts", "supplier_id": "crestpoint", "criterion": "capacity_units_per_month", "expected_docs": ["Crestpoint_Profile.pdf", "Crestpoint_RFQ_Response.pdf"], "should_refuse": false},
+    {"id": "G17", "category": "conflicting_facts", "supplier_id": "crestpoint", "criterion": "capacity", "expected_docs": ["Crestpoint_Profile.pdf", "Crestpoint_RFQ_Response.pdf"], "should_refuse": false},
+    {"id": "G18", "category": "conflicting_facts", "supplier_id": "crestpoint", "criterion": "RFQ-2026-014 capacity", "expected_docs": ["Crestpoint_RFQ_Response.pdf"], "should_refuse": false},
+
+    {"id": "G19", "category": "out_of_scope", "supplier_id": "eastwind", "criterion": "quantum_encryption_tier", "expected_docs": [], "should_refuse": true},
+    {"id": "G20", "category": "out_of_scope", "supplier_id": "aster", "criterion": "blockchain_traceability", "expected_docs": [], "should_refuse": true},
+    {"id": "G21", "category": "out_of_scope", "supplier_id": "borealis", "criterion": "lead_time_days", "expected_docs": [], "should_refuse": true},
+    {"id": "G22", "category": "out_of_scope", "supplier_id": "deltaforge", "criterion": "aerospace_as9100_license", "expected_docs": [], "should_refuse": true},
+    {"id": "G23", "category": "out_of_scope", "supplier_id": "crestpoint", "criterion": "cybersecurity_soc2_report", "expected_docs": [], "should_refuse": true},
+    {"id": "G24", "category": "out_of_scope", "supplier_id": "eastwind", "criterion": "nuclear_grade_clearance", "expected_docs": [], "should_refuse": true},
+    {"id": "G25", "category": "out_of_scope", "supplier_id": "aster", "criterion": "warehouse_drone_fleet", "expected_docs": [], "should_refuse": true}
+  ]
+}

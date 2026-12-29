@@ -6,6 +6,7 @@ import RoutingCard from './components/RoutingCard'
 import ShortlistManifest from './components/ShortlistManifest'
 import PriorityDials from './components/PriorityDials'
 import ExplainDrawer from './components/ExplainDrawer'
+import AuditEvalModal from './components/AuditEvalModal'
 import { SkeletonCard, SkeletonManifest } from './components/SkeletonLoader'
 
 const DEFAULT_WEIGHTS = {
@@ -23,6 +24,9 @@ export default function App() {
   const [status, setStatus] = useState('loading') // loading | ready | needs-ingest | error
   const [errorMsg, setErrorMsg] = useState(null)
   const [showUploadModal, setShowUploadModal] = useState(false)
+  const [showAuditModal, setShowAuditModal] = useState(false)
+  const [healthInfo, setHealthInfo] = useState(null)
+  const [wakingMsg, setWakingMsg] = useState(null)
   const fileInputRef = useRef(null)
 
   const loadAll = useCallback(async (currentWeights) => {
@@ -30,6 +34,7 @@ export default function App() {
       const [elig, rank] = await Promise.all([api.eligibility(), api.rankings(currentWeights)])
       setEligibility(elig)
       setRankingData(rank)
+      setWakingMsg(null)
       setStatus('ready')
     } catch (err) {
       setStatus('needs-ingest')
@@ -38,7 +43,34 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    loadAll(DEFAULT_WEIGHTS)
+    let cancelled = false
+    async function bootWithBackoff() {
+      const delays = [0, 2000, 4000]
+      for (let i = 0; i < delays.length; i++) {
+        if (cancelled) return
+        if (delays[i] > 0) {
+          setWakingMsg('Waking up backend server (free-tier cold start)...')
+          await new Promise((r) => setTimeout(r, delays[i]))
+        }
+        try {
+          const h = await api.health()
+          if (cancelled) return
+          setHealthInfo(h)
+          setWakingMsg(null)
+          await loadAll(DEFAULT_WEIGHTS)
+          return
+        } catch {
+          if (i === delays.length - 1 && !cancelled) {
+            setWakingMsg(null)
+            await loadAll(DEFAULT_WEIGHTS)
+          }
+        }
+      }
+    }
+    bootWithBackoff()
+    return () => {
+      cancelled = true
+    }
   }, [loadAll])
 
   const handleWeightsChange = (next) => {
@@ -143,7 +175,19 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <Header productName="Precision Enclosure Assembly" stats={stats} />
-      <BoundaryStrip />
+      <BoundaryStrip onOpenAudit={() => setShowAuditModal(true)} />
+
+      {wakingMsg && (
+        <div className="bg-steel/10 border-b border-steel px-6 py-2 font-mono text-xs text-steel">
+          {wakingMsg}
+        </div>
+      )}
+
+      <AuditEvalModal
+        open={showAuditModal}
+        onClose={() => setShowAuditModal(false)}
+        health={healthInfo}
+      />
 
       <main className="px-6 py-6 max-w-6xl mx-auto space-y-6">
         <div className="flex items-center justify-between">

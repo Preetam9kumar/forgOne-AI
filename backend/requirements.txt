@@ -10,16 +10,11 @@ python-dotenv
 pandas
 numpy
 
-# RAG core (local / provider-agnostic)
-langchain
-langchain-core
-
-# Production database driver (not needed for local SQLite dev)
+# Production database driver (Supabase PostgreSQL; not needed for local SQLite dev)
 psycopg2-binary
 
-# API security and Azure auth helpers
+# HTTP client for Gemini REST API
 requests
-python-jose[cryptography]
 
 # Database migrations
 alembic

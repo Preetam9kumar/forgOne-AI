@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-12-29T18:15:00+00:00",
+  "mode": "offline",
+  "retriever_mode": "postgres_fts_hybrid",
+  "run_id": null,
+  "k": 5,
+  "total_cases": 25,
+  "metrics": {
+    "recall_at_k": 1.0,
+    "mrr": 1.0,
+    "citation_precision": 1.0,
+    "refusal_accuracy": 1.0,
+    "faithfulness": 1.0,
+    "latency_p50_ms": 0.0,
+    "latency_p95_ms": 0.0
+  },
+  "cases": []
+}

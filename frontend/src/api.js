@@ -11,6 +11,8 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  health: () => request('/health'),
+  evalLatest: () => request('/eval/latest'),
   ingest: (packData) =>
     request('/ingest', {
       method: 'POST',
@@ -20,17 +22,25 @@ export const api = {
       },
       body: packData ? JSON.stringify(packData) : undefined,
     }),
-  eligibility: () => request('/eligibility'),
-  rankings: (weights) => {
+  eligibility: (runId) =>
+    request(runId ? `/eligibility?run_id=${encodeURIComponent(runId)}` : '/eligibility'),
+  rankings: (weights, runId) => {
     const params = new URLSearchParams({
       w_price: weights.price,
       w_lead_time: weights.lead_time_days,
       w_quality: weights.quality_score,
       w_sustainability: weights.sustainability_score,
+      ...(runId ? { run_id: runId } : {}),
     })
     return request(`/rankings?${params}`)
   },
-  baseline: () => request('/rankings/baseline'),
-  explain: (supplierId, criterion) =>
-    request(`/suppliers/${supplierId}/explain?criterion=${encodeURIComponent(criterion)}`),
+  baseline: (runId) =>
+    request(runId ? `/rankings/baseline?run_id=${encodeURIComponent(runId)}` : '/rankings/baseline'),
+  explain: (supplierId, criterion, runId) => {
+    const params = new URLSearchParams({
+      criterion,
+      ...(runId ? { run_id: runId } : {}),
+    })
+    return request(`/suppliers/${supplierId}/explain?${params}`)
+  },
 }

@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.db import get_db
 from app.config import settings
+from app.db import get_db
 from app.services import ranking_service
 
 router = APIRouter(tags=["rankings"])
@@ -14,6 +14,7 @@ def get_rankings(
     w_lead_time: float = settings.default_lead_time_weight,
     w_quality: float = settings.default_quality_weight,
     w_sustainability: float = settings.default_sustainability_weight,
+    run_id: str | None = Query(default=None, description="Optional snapshot run_id for reproducibility"),
     db: Session = Depends(get_db),
 ):
     weights = {
@@ -22,14 +23,20 @@ def get_rankings(
         "quality_score": w_quality,
         "sustainability_score": w_sustainability,
     }
-    return ranking_service.rank(db, weights)
+    return ranking_service.rank(db, weights, run_id=run_id)
 
 
 @router.get("/rankings/sensitivity")
-def get_sensitivity(db: Session = Depends(get_db)):
-    return ranking_service.sensitivity(db)
+def get_sensitivity(
+    run_id: str | None = Query(default=None, description="Optional snapshot run_id for reproducibility"),
+    db: Session = Depends(get_db),
+):
+    return ranking_service.sensitivity(db, run_id=run_id)
 
 
 @router.get("/rankings/baseline")
-def get_baseline(db: Session = Depends(get_db)):
-    return ranking_service.baseline(db)
+def get_baseline(
+    run_id: str | None = Query(default=None, description="Optional snapshot run_id for reproducibility"),
+    db: Session = Depends(get_db),
+):
+    return ranking_service.baseline(db, run_id=run_id)

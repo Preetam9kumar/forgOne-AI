@@ -1,5 +1,6 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.orm import sessionmaker
+
 from app.config import settings
 from app.models import Base
 
@@ -17,8 +18,23 @@ engine = create_engine(_db_url, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
+def _ensure_run_id_columns() -> None:
+    """Safe, idempotent schema upgrade for existing databases created before
+    snapshot versioning added `run_id` columns."""
+    inspector = inspect(engine)
+    target_tables = ("requirements", "supplier_facts", "quotations", "evidence_chunks")
+    with engine.begin() as conn:
+        for table in target_tables:
+            if not inspector.has_table(table):
+                continue
+            cols = {c["name"] for c in inspector.get_columns(table)}
+            if "run_id" not in cols:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN run_id VARCHAR"))
+
+
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+    _ensure_run_id_columns()
 
 
 def get_db():
