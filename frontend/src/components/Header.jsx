@@ -2,10 +2,7 @@ export default function Header({ productName, stats }) {
   return (
     <header className="border-b-2 border-ink px-6 py-4 flex items-end justify-between flex-wrap gap-3">
       <div>
-        <p className="font-mono text-xs tracking-[0.2em] text-ink-soft uppercase">
-          AI Hackathon — Track 01 · Supplier Shortlisting
-        </p>
-        <h1 className="font-mono text-2xl md:text-3xl font-semibold tracking-tight mt-1">
+        <h1 className="font-mono text-2xl md:text-3xl font-semibold tracking-tight">
           ForgeOne AI <span className="text-steel-soft font-normal text-xl md:text-2xl">| Decision Copilot</span>
         </h1>
       </div>
