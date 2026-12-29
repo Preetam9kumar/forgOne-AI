@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import EvidenceChunk
-from app.rag.chain import RetrievedChunk, explain, build_azure_chain
+from app.rag.chain import RetrievedChunk, explain, build_azure_chain, build_gemini_llm
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,14 @@ class _EchoLLM:
 
 
 def explain_supplier(db: Session, supplier_id: str, criterion: str) -> dict:
-    if settings.azure_rag_enabled:
+    if settings.gemini_enabled:
+        retriever = _DbKeywordRetriever(db)
+        try:
+            llm = build_gemini_llm()
+        except Exception as exc:  # pragma: no cover
+            logger.warning("Gemini LLM unavailable, falling back to echo LLM: %s", exc)
+            llm = _EchoLLM()
+    elif settings.azure_rag_enabled:
         try:
             retriever, llm = build_azure_chain()
         except Exception as exc:  # pragma: no cover - runtime resilience for Azure auth/network issues

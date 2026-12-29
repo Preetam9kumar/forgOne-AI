@@ -39,6 +39,10 @@ class Settings(BaseSettings):
                 pass
         return [item.strip() for item in self.allowed_origins.split(",") if item.strip()]
 
+    # Gemini LLM (lightweight REST integration via GEMINI_API_KEY).
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.0-flash"
+
     # Azure AI Foundry / Azure AI Search — required only when using the live RAG chain.
     azure_ai_project_endpoint: str | None = None
     azure_ai_api_key: str | None = None
@@ -61,6 +65,10 @@ class Settings(BaseSettings):
 
     sentry_dsn: str | None = None
     environment: str = "development"
+
+    @property
+    def gemini_enabled(self) -> bool:
+        return bool(self.gemini_api_key)
 
     @property
     def azure_rag_enabled(self) -> bool:

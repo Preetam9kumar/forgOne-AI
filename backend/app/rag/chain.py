@@ -90,6 +90,44 @@ def _normalize_azure_openai_endpoint(endpoint: str) -> str:
     return stripped
 
 
+def build_gemini_llm() -> ChatModel:
+    """Lightweight Gemini REST adapter using requests (no extra SDK required)."""
+    import requests
+
+    from app.config import settings
+
+    if not settings.gemini_api_key:
+        raise ValueError("GEMINI_API_KEY is not configured.")
+
+    api_key = settings.gemini_api_key
+    model = settings.gemini_model
+
+    class _GeminiLLMAdapter:
+        def generate(self, system: str, user: str) -> str:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            payload = {
+                "system_instruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": user}]}],
+                "generationConfig": {"temperature": 0},
+            }
+            resp = requests.post(
+                url,
+                params={"key": api_key},
+                json=payload,
+                timeout=30,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            candidates = data.get("candidates") or []
+            if not candidates:
+                return "Not found in source."
+            parts = candidates[0].get("content", {}).get("parts") or []
+            text = "".join(p.get("text", "") for p in parts).strip()
+            return text or "Not found in source."
+
+    return _GeminiLLMAdapter()
+
+
 def build_azure_chain():
     """Production wiring against Azure AI Foundry + Azure AI Search.
     Uses Azure OpenAI API-key auth when provided, otherwise falls back to the

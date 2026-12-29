@@ -13,4 +13,8 @@ services:
       - key: ALLOWED_ORIGINS
         value: https://forg-one-ai.vercel.app,https://blue-island-0019fa600.7.azurestaticapps.net
       - key: DATABASE_URL
-        value: sqlite:///./dev.db
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
